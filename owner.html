@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KinCare owner view</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<style>
+:root{--bg:#f6f7f9;--fg:#1d2330;--card:#fff;--mut:#667085;--line:#e3e6ec;--ok:#1b7f4b;--warn:#b26a00;--hi:#1f5eff}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--fg:#e8ebf2;--card:#1b2029;--mut:#9aa3b5;--line:#2c3340;--ok:#52d08a;--warn:#f0a73a;--hi:#7aa2ff}}
+body{margin:0;font:15px/1.45 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--fg);padding:16px}
+.w{max-width:1000px;margin:0 auto}h1{margin:0 0 4px}.m{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;overflow-x:auto}
+input,button{font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+button{background:var(--hi);color:#fff;border:0;cursor:pointer}button.g{background:transparent;color:var(--hi);border:1px solid var(--hi)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stats b{font-size:1.8rem;display:block}
+table{border-collapse:collapse;width:100%;min-width:560px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+.y{color:var(--ok);font-weight:600}.n{color:var(--warn)}.err{color:#d92d20}
+</style></head><body><div class="w">
+<h1>KinCare owner view</h1><p class="m">All families, elders, family members and logins stored on this server. Updates when you press Refresh.</p>
+<div id="gate" class="card" hidden><p>This server is not on your own computer, so it needs the owner key (the <code>key:</code> printed in the server terminal, or your <code>OWNER_KEY</code>).</p>
+<input id="k" type="password" placeholder="Owner key" onkeydown="if(event.key==='Enter')go()"> <button onclick="go()">Show data</button><p id="e" class="err"></p></div>
+<div id="out" hidden>
+<div class="stats" id="stats"></div>
+<div class="card"><input id="q" placeholder="Search name or phone" oninput="draw()" style="width:min(320px,100%)"> <button class="g" onclick="load()">Refresh</button> <button class="g" onclick="csv()">Download CSV</button></div>
+<div id="list"></div></div></div>
+<script>
+let D=null;const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dt=t=>t?new Date(t).toLocaleString():"never";
+async function load(){const k=sessionStorage.getItem("ok")||"";
+ try{const r=await fetch("/api/owner/data",{headers:{"x-owner-key":k}});const j=await r.json();
+  if(!r.ok){sessionStorage.removeItem("ok");$("gate").hidden=false;$("out").hidden=true;$("e").textContent=k?(j.error||"Error"):"";return}
+  D=j;$("gate").hidden=true;$("out").hidden=false;draw()}catch(e){$("e").textContent="Cannot reach the server."}}
+function go(){sessionStorage.setItem("ok",$("k").value.trim());load()}
+function draw(){const s=D.summary,q=$("q").value.trim().toLowerCase();
+ $("stats").innerHTML=[["Families",s.families],["Elders",s.elders],["People",s.people],["Have logged in",s.joined],["Logged-in devices",s.loggedInDevices]].map(x=>`<div class="card"><b>${x[1]}</b><span class="m">${x[0]}</span></div>`).join("");
+ const f=D.families.filter(c=>!q||c.elder.toLowerCase().includes(q)||c.people.some(p=>p.name.toLowerCase().includes(q)||p.phone.includes(q)));
+ $("list").innerHTML=f.map(c=>`<div class="card"><h3 style="margin:0">Care circle for ${esc(c.elder)}</h3><p class="m">${c.elders} ${c.elders===1?"elder":"elders"} · Created ${dt(c.created)} · ${c.tasks} tasks · ${c.pendingSwaps} pending swaps</p>
+ <table><tr><th>Role</th><th>Name</th><th>Phone (login)</th><th>Status</th><th>Last login</th><th>Devices</th></tr>${c.people.map(p=>`<tr><td>${p.role==="admin"?"Admin":p.role==="elder"?"Elder":"Member"}</td><td>${esc(p.name)}${p.role==="elder"&&p.lang?` <span class="m">🎤 ${esc(p.lang)}</span>`:""}</td><td>+91 ${esc(p.phone)}</td><td class="${p.joined?"y":"n"}">${p.joined?"Logged in":p.invited?"Invited":"Not invited"}</td><td>${dt(p.lastLogin)}</td><td>${p.loggedInDevices}</td></tr>`).join("")}</table>
+ ${c.voiceTasks.length?`<p class="m">🎤 Latest tasks said by voice: ${c.voiceTasks.map(v=>esc(v.elder||"")+": “"+esc(v.text)+"” ("+esc(v.time)+")").join("; ")}</p>`:""}
+ ${c.doctors.length?`<p class="m">Doctors: ${c.doctors.map(d=>esc(d.name)+" ("+esc(d.spec)+", +91 "+esc(d.phone)+")").join("; ")}</p>`:""}</div>`).join("")||`<div class="card m">No families yet.</div>`}
+function csv(){const rows=[["family","role","name","phone","status","last_login","devices"]];
+ D.families.forEach(c=>c.people.forEach(p=>rows.push([c.elder,p.role,p.name,p.phone,p.joined?"logged in":p.invited?"invited":"not invited",p.lastLogin?new Date(p.lastLogin).toISOString():"",p.loggedInDevices])));
+ const t=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n"),a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="kincare-people.csv";a.click()}
+load();
+</script></body></html>

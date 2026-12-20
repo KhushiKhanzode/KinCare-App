@@ -1,0 +1,1 @@
+{"name":"kincare","version":"2.0.0","private":true,"engines":{"node":">=22.13"},"scripts":{"start":"node --no-warnings server.js","test":"node test/smoke.js"}}
