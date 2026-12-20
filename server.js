@@ -130,14 +130,15 @@ const emit = (cid, type, a) => { for (const l of streams.get(cid) || []) l.res.w
 const familyOnline = (cid) => [...(streams.get(cid) || [])].filter((l) => l.me !== 'e').length;
 const familyPhones = (cid) => people(cid).filter((p) => p.role !== 'elder').map((p) => p.phone);
 
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/app.js': 'app.js', '/sos.js': 'sos.js', '/voice.js': 'voice.js', '/family-alerts.js': 'family-alerts.js', '/qrcode.min.js': 'qrcode.min.js', '/sw.js': 'sw.js', '/owner': 'owner.html' };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/app.js': 'app.js', '/sos.js': 'sos.js', '/voice.js': 'voice.js', '/family-alerts.js': 'family-alerts.js', '/qrcode.min.js': 'qrcode.min.js', '/sw.js': 'sw.js', '/owner': 'owner.html',
+  '/manifest.json': 'manifest.json', '/icon-192.png': 'icon-192.png', '/icon-512.png': 'icon-512.png', '/icon-512.jpg': 'icon-512.jpg', '/apple-touch-icon.png': 'apple-touch-icon.png', '/favicon-32.png': 'favicon-32.png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg' };
 // Static files: read once, gzipped once, kept in memory, re-read only if the file changes. Browsers revalidate with an ETag (a tiny 304 reply).
 const zlib = require('zlib'), assets = new Map();
 function asset(f) { const fp = path.join(__dirname, f), m = fs.statSync(fp).mtimeMs; let c = assets.get(f);
   if (!c || c.m !== m) { const raw = fs.readFileSync(fp); c = { m, raw, gz: zlib.gzipSync(raw, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 20) + '"' }; assets.set(f, c); } return c; }
-function sendAsset(req, res, f) { const a = asset(f), gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-  const h = { 'Content-Type': TYPES[path.extname(f)], 'Cache-Control': 'no-cache', ETag: a.etag, Vary: 'Accept-Encoding', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+function sendAsset(req, res, f) { const a = asset(f), gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && !/^image\//.test(TYPES[path.extname(f)]); // images are already compressed
+  const ext = path.extname(f), h = { 'Content-Type': TYPES[ext], 'Cache-Control': 'no-cache', ETag: a.etag, Vary: 'Accept-Encoding', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   if (req.headers['if-none-match'] === a.etag) { res.writeHead(304, h); return res.end(); }
   if (gz) h['Content-Encoding'] = 'gzip'; const body = gz ? a.gz : a.raw; h['Content-Length'] = body.length; res.writeHead(200, h); res.end(body); }
 const body = (req) => new Promise((ok, no) => { let b = '', n = 0;
