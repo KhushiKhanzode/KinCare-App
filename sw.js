@@ -1,6 +1,6 @@
 // Service worker: the app opens instantly after the first visit, and the elder's phone can still open KinCare (and sound the SOS siren) with no internet.
-const CACHE = "kincare-v11";
-const FILES = ["/", "/style.css", "/app.js", "/sos.js", "/voice.js", "/family-alerts.js", "/qrcode.min.js"];
+const CACHE = "kincare-v12";
+const FILES = ["/", "/style.css", "/app.js", "/sos.js", "/voice.js", "/family-alerts.js", "/qrcode.min.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).catch(() => {}));
